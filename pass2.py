@@ -1,6 +1,7 @@
 
 """SIC/XE Pass 2 instruction encoder."""
 
+from littab import normalize_literal
 from optab import OPTAB
 
 SUPPORTED_INSTRUCTIONS = {
@@ -32,13 +33,20 @@ def generate_object_code(
     loc=0,
     symtab=None,
     base=None,
-    symbols=None
+    symbols=None,
+    literals=None
 ):
     symtab = symtab or {}
     symbols = symbols or {}
+    literals = literals or {}
 
     opcode = opcode.upper().strip()
-    operand = operand.upper().strip()
+
+    operand = operand.strip()
+    if operand.startswith('='):
+        operand = normalize_literal(operand)
+    else:
+        operand = operand.upper()
 
     extended = opcode.startswith('+')
     opcode = opcode[1:] if extended else opcode
@@ -121,6 +129,13 @@ def generate_object_code(
     if (n, i) == (0, 1) and operand.isdecimal():
         target = int(operand)
         absolute = True
+
+    # Literal table lookup
+    elif operand.startswith('='):
+        if operand not in literals:
+            raise ValueError(f'Undefined literal: {operand}')
+
+        target = literals[operand].address
 
     # Symbol table lookup
     else:

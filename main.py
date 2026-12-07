@@ -8,6 +8,7 @@ from pass2 import generate_object_code
 from optab import OPTAB
 from objectWriter import write_object_program
 from expressions import evaluate_expression
+from littab import normalize_literal
 
 
 def constant_code(opcode, operand):
@@ -76,21 +77,31 @@ def assemble(in_path, out_path):
                 r.address,
                 p1.symtab,
                 base,
-                p1.symbols
+                p1.symbols,
+                p1.literals
             )
 
             # Modification records for Format 4
             if op.startswith('+'):
-                operand = r.operand.upper().strip()
-                operand = operand.lstrip('#@').strip()
+                operand = r.operand.strip()
 
-                if operand.endswith(',X'):
-                    operand = operand[:-2].strip()
+                if operand.startswith('='):
+                    operand = normalize_literal(operand)
 
-                symbol = p1.symbols.get(operand)
+                    if operand in p1.literals:
+                        mod_addresses.append(r.address + 1)
 
-                if symbol is not None and symbol.relative:
-                    mod_addresses.append(r.address + 1)
+                else:
+                    operand = operand.upper()
+                    operand = operand.lstrip('#@').strip()
+
+                    if operand.endswith(',X'):
+                        operand = operand[:-2].strip()
+
+                    symbol = p1.symbols.get(operand)
+
+                    if symbol is not None and symbol.relative:
+                        mod_addresses.append(r.address + 1)
 
         # Reserved memory
         elif op in ("RESW", "RESB"):
@@ -101,7 +112,10 @@ def assemble(in_path, out_path):
             code = constant_code(op, r.operand)
 
         # Directives without object code
-        elif op in ("", "START", "END", "EQU", "USE"):
+        elif op in (
+            "", "START", "END", "EQU",
+            "USE", "LTORG"
+        ):
             continue
 
         else:
@@ -119,6 +133,24 @@ def assemble(in_path, out_path):
             f"{r.operand:15} "
             f"{code or ''}"
         )
+
+    # Literal object code
+    for literal in p1.literals.values():
+        lines.append(
+            (literal.address, literal.object_code)
+        )
+
+        print(
+            f"{literal.address:06X}   "
+            f"{'*':12} "
+            f"{'LITERAL':10} "
+            f"{literal.name:15} "
+            f"{literal.object_code}"
+        )
+
+    # Sort program blocks by address
+    lines.sort(key=lambda line: line[0])
+    mod_addresses.sort()
 
     # Object program generation
     write_object_program(

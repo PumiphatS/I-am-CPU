@@ -20,6 +20,7 @@
 """
 
 import numpy as np
+from pathlib import Path
 
 #Declare storage
 REGISTER = np.zeros(5, dtype = np.uint64)
@@ -187,7 +188,10 @@ def binary_dump(instructions: list, data: list[list[int]]):
 instructions = []
 data = []
 
-load_program(instructions, data, "program.asm")
+program_path = Path(__file__).resolve().parent / "program.asm"
+
+load_program(instructions, data, program_path)
+
 binary_dump(instructions, data)
 
 while REGISTER[4] < len(instructions):

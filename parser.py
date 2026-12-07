@@ -52,6 +52,13 @@ def parse_source(source):
         if quoted:
             raise ValueError(f'Line {n}: unclosed quote')
 
+        # Extended instruction without a label
+        s = re.sub(
+            r'^\+\s+([A-Za-z]+)(?=\s|$)',
+            r'+\1',
+            s
+        )
+
         fields = s.split(None, 1)
         first = fields[0].upper()
 
@@ -70,10 +77,31 @@ def parse_source(source):
             if len(fields) == 1:
                 raise ValueError(f'Line {n}: missing opcode')
 
-            rest = fields[1].split(None, 1)
+            # Extended instruction with a label
+            instruction = re.sub(
+                r'^\+\s+([A-Za-z]+)(?=\s|$)',
+                r'+\1',
+                fields[1].strip()
+            )
+
+            rest = instruction.split(None, 1)
 
             row.opcode = rest[0].upper()
             row.operand = rest[1].strip() if len(rest) > 1 else ''
+
+        # Normalize addressing mode spacing
+        if row.operand.startswith(('#', '@')):
+            row.operand = (
+                row.operand[0] + row.operand[1:].lstrip()
+            )
+
+        # Normalize indexed addressing
+        if row.opcode.lstrip('+') in OPTAB:
+            row.operand = re.sub(
+                r'\s*,\s*[Xx]$',
+                ',X',
+                row.operand
+            )
 
         # Comments without a period
         if row.opcode == 'JEQ':

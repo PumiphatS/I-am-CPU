@@ -1,0 +1,6 @@
+TEST    START   0
+FIRST   LDA     VALUE
+        RSUB
+VALUE   WORD    10
+VALUE   WORD    20
+        END     FIRST

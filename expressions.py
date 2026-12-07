@@ -24,3 +24,42 @@ def evaluate_expression(expression, symbols, current_address):
         balance += factor*r
     if balance not in (0,1): raise ValueError(f'invalid relocation expression: {expression}')
     return value, bool(balance)
+
+
+# Evaluate WORD expressions containing external symbols
+def evaluate_external_word(operand, extref):
+    expression = re.sub(r'\s+', '', operand.upper())
+
+    if not re.fullmatch(
+        r'[+-]?(?:[A-Z_$][A-Z0-9_$]*|\d+)'
+        r'(?:[+-](?:[A-Z_$][A-Z0-9_$]*|\d+))*',
+        expression
+    ):
+        raise ValueError(f'Invalid WORD expression: {operand}')
+
+    terms = re.findall(r'([+-]?)([^+-]+)', expression)
+
+    value = 0
+    modifications = []
+
+    for sign, term in terms:
+        sign = sign or '+'
+        multiplier = -1 if sign == '-' else 1
+
+        # Numeric constant
+        if term.isdecimal():
+            value += multiplier * int(term)
+
+        # External symbol
+        elif term in extref:
+            modifications.append((sign, term))
+
+        else:
+            raise ValueError(f'Undefined external symbol: {term}')
+
+    if not -0x800000 <= value <= 0xFFFFFF:
+        raise ValueError('WORD value outside 24-bit range')
+
+    object_code = f'{value & 0xFFFFFF:06X}'
+
+    return object_code, modifications

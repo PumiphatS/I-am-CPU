@@ -34,11 +34,13 @@ def generate_object_code(
     symtab=None,
     base=None,
     symbols=None,
-    literals=None
+    literals=None,
+    extref=None
 ):
     symtab = symtab or {}
     symbols = symbols or {}
     literals = literals or {}
+    extref = extref or []
 
     opcode = opcode.upper().strip()
 
@@ -136,6 +138,15 @@ def generate_object_code(
             raise ValueError(f'Undefined literal: {operand}')
 
         target = literals[operand].address
+
+    # External symbol lookup
+    elif operand in extref:
+        if fmt != 4:
+            raise ValueError(
+                'External references require Format 4'
+            )
+
+        target = 0
 
     # Symbol table lookup
     else:

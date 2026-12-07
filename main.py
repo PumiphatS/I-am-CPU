@@ -9,6 +9,8 @@ from optab import OPTAB
 from objectWriter import write_object_program
 from expressions import evaluate_expression
 from littab import normalize_literal
+from controlSections import assemble_control_sections
+from parser import parse_source
 
 
 def constant_code(opcode, operand):
@@ -29,6 +31,27 @@ def assemble(in_path, out_path):
 
     print("\n========== ORIGINAL SOURCE ==========\n")
     print(source)
+
+    # Control section detection
+    has_control_sections = any(
+        row.opcode in ("CSECT", "EXTDEF", "EXTREF")
+        for row in parse_source(source)
+    )
+
+    if has_control_sections:
+        print("\n========== CONTROL SECTIONS ==========\n")
+
+        records = assemble_control_sections(
+            source,
+            out_path
+        )
+
+        print("\n========== OBJECT PROGRAM ==========\n")
+
+        for record in records:
+            print(record)
+
+        return
 
     # Pass 1
     print("\n========== PASS 1 ==========\n")

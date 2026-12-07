@@ -1,12 +1,5 @@
 
-"""SIC/XE Pass 2 instruction encoder.
-
-Supports a subset of Format 2 and Format 3 instructions,
-including simple, immediate numeric, indirect, indexed,
-and PC-relative addressing.
-
-Uses the shared OPTAB and symbol addresses from Pass 1.
-"""
+"""SIC/XE Pass 2 instruction encoder."""
 
 from optab import OPTAB
 
@@ -15,7 +8,9 @@ SUPPORTED_INSTRUCTIONS = {
     "LDX", "ADD", "COMP",
     "JEQ", "J", "RSUB",
     "CLEAR", "COMPR", "TIXR",
-    "LDS", "LDT", "ADDR", "JLT"
+    "LDS", "LDT", "ADDR", "JLT",
+    "LDB", "JSUB", "TD", "RD",
+    "STCH", "STX", "LDCH", "WD"
 }
 
 REGISTERS = {
@@ -31,20 +26,35 @@ REGISTERS = {
 }
 
 
-def generate_object_code(opcode, operand='', loc=0, symtab=None):
-    """Return uppercase hex object code for a supported instruction.
-
-    loc and symbol addresses are integer byte addresses from Pass 1.
-    """
-
+def generate_object_code(
+    opcode,
+    operand='',
+    loc=0,
+    symtab=None,
+    base=None,
+    symbols=None
+):
     symtab = symtab or {}
+    symbols = symbols or {}
+
     opcode = opcode.upper().strip()
     operand = operand.upper().strip()
+
+    extended = opcode.startswith('+')
+    opcode = opcode[1:] if extended else opcode
 
     if opcode not in SUPPORTED_INSTRUCTIONS:
         raise ValueError(f'Unsupported instruction: {opcode}')
 
     op, fmt = OPTAB[opcode]
+
+    if extended:
+        if fmt != 3:
+            raise ValueError(
+                'Extended format requires a Format 3 instruction'
+            )
+
+        fmt = 4
 
     # Format 2 instructions
     if fmt == 2:
@@ -70,18 +80,23 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
         if operand:
             raise ValueError('RSUB takes no operand')
 
+        if extended:
+            return '4F100000'
+
         return '4F0000'
 
-    # Format 3 addressing modes
+    # Simple addressing
     n, i = 1, 1
 
+    # Immediate addressing
     if operand.startswith('#'):
         n, i = 0, 1
-        operand = operand[1:]
+        operand = operand[1:].strip()
 
+    # Indirect addressing
     elif operand.startswith('@'):
         n, i = 1, 0
-        operand = operand[1:]
+        operand = operand[1:].strip()
 
     # Indexed addressing
     x = 0
@@ -95,41 +110,84 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
         x = 1
         operand = operand[:-2].strip()
 
-    # Combine opcode with n and i bits
-    first = (op & 0xFC) | (n << 1) | i
-
     if not operand:
         raise ValueError('Missing operand')
 
-    # Immediate numeric addressing
+    first = (op & 0xFC) | (n << 1) | i
+
+    absolute = False
+
+    # Immediate numeric constant
     if (n, i) == (0, 1) and operand.isdecimal():
-        value = int(operand)
+        target = int(operand)
+        absolute = True
 
-        if not 0 <= value <= 4095:
-            raise ValueError(
-                'Immediate constant outside 12-bit range'
-            )
-
-        b, p, disp = 0, 0, value
-
-    # PC-relative addressing
+    # Symbol table lookup
     else:
         if operand not in symtab:
             raise ValueError(f'Undefined symbol: {operand}')
 
         target = symtab[operand]
 
-        offset = target - (loc + 3)
+        if operand in symbols:
+            absolute = not symbols[operand].relative
 
-        if not -2048 <= offset <= 2047:
+    # Format 4 - Extended addressing
+    if fmt == 4:
+        if not 0 <= target <= 0xFFFFF:
             raise ValueError(
-                'PC-relative displacement out of range; '
-                'base-relative not implemented'
+                'Address outside 20-bit range'
             )
 
-        b, p, disp = 0, 1, offset & 0xFFF
+        b, p, e = 0, 0, 1
 
-    # Combine xbpe bits (e = 0 for Format 3)
-    flags = (x << 3) | (b << 2) | (p << 1)
+        flags = (
+            (x << 3) |
+            (b << 2) |
+            (p << 1) |
+            e
+        )
 
+        return f'{first:02X}{flags:X}{target:05X}'
+
+    # Format 3 instructions
+    e = 0
+
+    # Direct addressing / absolute value
+    if absolute:
+        if not 0 <= target <= 4095:
+            raise ValueError(
+                'Absolute value outside 12-bit range'
+            )
+
+        b, p, disp = 0, 0, target
+
+    else:
+        offset = target - (loc + 3)
+
+        # PC-relative addressing
+        if -2048 <= offset <= 2047:
+            b, p = 0, 1
+            disp = offset & 0xFFF
+
+        # Base-relative addressing
+        elif base is not None and 0 <= target - base <= 4095:
+            b, p = 1, 0
+            disp = target - base
+
+        else:
+            raise ValueError(
+                'Displacement out of range; '
+                'use BASE or Format 4'
+            )
+
+    # Combine xbpe bits
+    flags = (
+        (x << 3) |
+        (b << 2) |
+        (p << 1) |
+        e
+    )
+
+    # Generate final object code
     return f'{first:02X}{flags:X}{disp:03X}'

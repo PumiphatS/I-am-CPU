@@ -3,7 +3,6 @@
 
 import sys
 
-from macroExpander import expand_source, MacroError
 from pass1 import run_pass1, print_listing
 from pass2 import generate_object_code
 from optab import OPTAB
@@ -29,14 +28,9 @@ def assemble(in_path, out_path):
     print("\n========== ORIGINAL SOURCE ==========\n")
     print(source)
 
-    expanded = expand_source(source)
-
-    print("\n========== MACRO EXPANSION ==========\n")
-    print(expanded)
-
     print("\n========== PASS 1 ==========\n")
 
-    p1 = run_pass1(expanded)
+    p1 = run_pass1(source)
     print_listing(p1)
 
     print("\n========== PASS 2 ==========\n")
@@ -106,7 +100,7 @@ if __name__ == "__main__":
     try:
         assemble(in_path, out_path)
 
-    except (MacroError, ValueError, OSError) as e:
+    except (ValueError, OSError) as e:
         print(f"Assembly error: {e}")
         sys.exit(1)
 

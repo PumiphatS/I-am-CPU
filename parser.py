@@ -40,7 +40,7 @@ def parse_source(source):
         if quoted: raise ValueError(f'Line {n}: unclosed quote')
         fields = s.split(None, 1)
         first = fields[0].upper()
-        if first.lstrip('+') in OPTAB or first in DIRECTIVES or raw[0].isspace():
+        if first.lstrip('+') in OPTAB or first in DIRECTIVES:            
             row.opcode = first
             row.operand = fields[1].strip() if len(fields)>1 else ''
         else:

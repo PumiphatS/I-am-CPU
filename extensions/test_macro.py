@@ -1,4 +1,4 @@
-from macroExpander import expand_source, MacroError
+from extensions.macroExpander import expand_source, MacroError
 
 SAMPLE = """\
 COPY    START   1000

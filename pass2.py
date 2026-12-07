@@ -5,12 +5,15 @@ Supports Format 2 register instructions and a subset of Format 3
 Not a complete assembler.
 """
 
-OPTAB = {
-    'LDA': (0x00, 3), 'STA': (0x0C, 3), 'STL': (0x14, 3),
-    'LDX': (0x04, 3), 'ADD': (0x18, 3), 'COMP': (0x28, 3),
-    'JEQ': (0x30, 3), 'J': (0x3C, 3), 'RSUB': (0x4C, 3),
-    'CLEAR': (0xB4, 2), 'COMPR': (0xA0, 2), 'TIXR': (0xB8, 2),
+from optab import OPTAB
+
+SUPPORTED_INSTRUCTIONS = {
+    "LDA", "STA", "STL",
+    "LDX", "ADD", "COMP",
+    "JEQ", "J", "RSUB",
+    "CLEAR", "COMPR", "TIXR"
 }
+
 REGISTERS = {'A': 0, 'X': 1, 'L': 2, 'B': 3, 'S': 4, 'T': 5, 'F': 6, 'PC': 8, 'SW': 9}
 
 
@@ -22,8 +25,9 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
     symtab = symtab or {}
     opcode = opcode.upper().strip()
     operand = operand.strip()
-    if opcode not in OPTAB:
+    if opcode not in SUPPORTED_INSTRUCTIONS:
         raise ValueError(f'Unsupported instruction: {opcode}')
+
     op, fmt = OPTAB[opcode]
 
     if fmt == 2:

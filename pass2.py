@@ -14,13 +14,20 @@ SUPPORTED_INSTRUCTIONS = {
     "LDA", "STA", "STL",
     "LDX", "ADD", "COMP",
     "JEQ", "J", "RSUB",
-    "CLEAR", "COMPR", "TIXR"
+    "CLEAR", "COMPR", "TIXR",
+    "LDS", "LDT", "ADDR", "JLT"
 }
 
 REGISTERS = {
-    'A': 0, 'X': 1, 'L': 2,
-    'B': 3, 'S': 4, 'T': 5,
-    'F': 6, 'PC': 8, 'SW': 9
+    'A': 0,
+    'X': 1,
+    'L': 2,
+    'B': 3,
+    'S': 4,
+    'T': 5,
+    'F': 6,
+    'PC': 8,
+    'SW': 9
 }
 
 
@@ -39,7 +46,7 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
 
     op, fmt = OPTAB[opcode]
 
-    # Format 2
+    # Format 2 instructions
     if fmt == 2:
         regs = [r.strip() for r in operand.split(',')]
 
@@ -47,18 +54,18 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
 
         if len(regs) != expected:
             raise ValueError(
-                f"{opcode} expects {expected} register(s)"
+                f'{opcode} expects {expected} register(s)'
             )
 
         if any(r not in REGISTERS for r in regs):
-            raise ValueError("Unknown register")
+            raise ValueError('Unknown register')
 
         r1 = REGISTERS[regs[0]]
         r2 = REGISTERS[regs[1]] if expected == 2 else 0
 
         return f'{op:02X}{r1:X}{r2:X}'
 
-    # RSUB
+    # RSUB instruction
     if opcode == 'RSUB':
         if operand:
             raise ValueError('RSUB takes no operand')
@@ -88,6 +95,7 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
         x = 1
         operand = operand[:-2].strip()
 
+    # Combine opcode with n and i bits
     first = (op & 0xFC) | (n << 1) | i
 
     if not operand:
@@ -110,6 +118,7 @@ def generate_object_code(opcode, operand='', loc=0, symtab=None):
             raise ValueError(f'Undefined symbol: {operand}')
 
         target = symtab[operand]
+
         offset = target - (loc + 3)
 
         if not -2048 <= offset <= 2047:
